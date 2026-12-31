@@ -204,6 +204,12 @@
       overflow: hidden;
       transition: opacity 0.55s ease, transform 0.55s ease, visibility 0.55s ease;
     }
+    html.start-on-dashboard #landingOverlay {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: none !important;
+    }
     #landingOverlay.landing-hidden {
       opacity: 0;
       transform: scale(1.03);
@@ -451,6 +457,13 @@
 <body class="min-h-screen antialiased selection:bg-blue-100 selection:text-blue-200">
 
   <!-- LANDING PAGE (Internet Thailand Public Company Limited — INET-IDC4 Khon Kaen) -->
+  <script>
+    try {
+      if (location.hash === "#dashboard" || sessionStorage.getItem("idc4_view") === "dashboard") {
+        document.documentElement.classList.add("start-on-dashboard");
+      }
+    } catch (e) {}
+  </script>
   <div id="landingOverlay" role="dialog" aria-label="หน้าแรก INET-IDC4 Construction Project Dashboard">
     <img id="landingHeroImg" src="./assets/idc4-hero.jpg" alt="INET-IDC4 Khon Kaen Campus" class="landing-bg-img" />
     <div class="night-stars"></div>
@@ -2576,6 +2589,12 @@
       if (!overlay) return;
 
       let landingVisible = true;
+      try {
+        if (location.hash === "#dashboard" || sessionStorage.getItem("idc4_view") === "dashboard") {
+          landingVisible = false;
+          overlay.classList.add("landing-hidden");
+        }
+      } catch (e) {}
       let cloudsMoving = true;
       let isNight = false;
       let windSpeed = 1.0; // slow=0.4, normal=1.0, fast=2.6
@@ -2730,12 +2749,26 @@
 
       const enterApp = () => {
         landingVisible = false;
+        document.documentElement.classList.remove("start-on-dashboard");
         overlay.classList.add("landing-hidden");
+        try { sessionStorage.setItem("idc4_view", "dashboard"); } catch (e) {}
+        try {
+          if (location.hash !== "#dashboard") {
+            history.replaceState(null, "", location.pathname + location.search + "#dashboard");
+          }
+        } catch (e) {}
         setTimeout(() => { if (typeof sCurveChart !== "undefined" && sCurveChart) sCurveChart.resize(); }, 250);
       };
       const showLanding = () => {
         landingVisible = true;
+        document.documentElement.classList.remove("start-on-dashboard");
         overlay.classList.remove("landing-hidden");
+        try { sessionStorage.setItem("idc4_view", "landing"); } catch (e) {}
+        try {
+          if (location.hash === "#dashboard") {
+            history.replaceState(null, "", location.pathname + location.search);
+          }
+        } catch (e) {}
         resizeCanvas();
       };
 
