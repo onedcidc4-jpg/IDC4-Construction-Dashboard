@@ -266,7 +266,18 @@
       left: 0;
       will-change: transform;
       pointer-events: none;
-      filter: drop-shadow(0 8px 18px rgba(15, 23, 42, 0.14));
+      mix-blend-mode: screen;
+    }
+    .cloud-wisp {
+      position: absolute;
+      border-radius: 9999px;
+      background: radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, 0.72) 0%, rgba(241, 245, 255, 0.42) 38%, rgba(219, 234, 254, 0.16) 66%, transparent 82%);
+      filter: blur(18px);
+      pointer-events: none;
+    }
+    #landingOverlay.mode-night .js-cloud {
+      mix-blend-mode: lighten;
+      opacity: 0.35 !important;
     }
     .fx-canvas {
       position: absolute;
@@ -515,29 +526,29 @@
         </div>
       </div>
 
-      <!-- Center-Left Hero Title Block -->
-      <div class="my-auto max-w-2xl py-6 space-y-4">
-        <div class="landing-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium text-slate-100">
-          <span class="status-pulse-dot w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400"></span>
+      <!-- Upper-Left Hero Title Block (Matched to FackRack proportions & sky position) -->
+      <div class="mt-4 sm:mt-7 mb-auto max-w-xl pl-1 sm:pl-4 space-y-2.5">
+        <div class="landing-pill inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] sm:text-xs font-medium text-slate-100">
+          <span class="status-pulse-dot w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400"></span>
           <span>ศูนย์ปฏิบัติการข้อมูลมาตรฐานสากล • ขอนแก่น</span>
         </div>
 
-        <div class="space-y-1">
-          <h2 class="landing-title-gradient text-5xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-none drop-shadow">
+        <div class="space-y-0.5">
+          <h2 class="landing-title-gradient text-4xl sm:text-5xl md:text-[3.35rem] font-extrabold tracking-tight leading-[1.06] drop-shadow">
             INET-IDC4
           </h2>
-          <p class="text-2xl sm:text-3xl md:text-4xl font-bold text-white leading-tight drop-shadow-md">
+          <p class="text-xl sm:text-2xl md:text-[1.95rem] font-bold text-white leading-snug drop-shadow-md">
             ยกระดับโครงสร้างพื้นฐานดิจิทัลไทย
           </p>
         </div>
 
-        <p class="text-base sm:text-lg text-slate-100/95 font-medium drop-shadow">
+        <p class="text-sm sm:text-base text-slate-100/95 font-medium drop-shadow">
           “ควบคู่การพัฒนาคน ชุมชน <span class="font-bold text-emerald-300 underline decoration-emerald-400/90 decoration-2 underline-offset-4">และอนาคตที่ยั่งยืน</span>”
         </p>
 
-        <div class="flex flex-wrap items-center gap-3 pt-1">
-          <div class="landing-pill inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs sm:text-sm text-emerald-200 font-medium">
-            <i data-lucide="leaf" class="w-4 h-4 text-emerald-400"></i>
+        <div class="flex flex-wrap items-center gap-2 pt-0.5">
+          <div class="landing-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] sm:text-xs text-emerald-200 font-medium">
+            <i data-lucide="leaf" class="w-3.5 h-3.5 text-emerald-400"></i>
             <span>พลังงานสะอาดเป็นมิตรต่อสิ่งแวดล้อม</span>
           </div>
         </div>
@@ -3099,37 +3110,39 @@
       let isNight = false;
       let windSpeed = 1.0; // slow=0.4, normal=1.0, fast=2.6
 
-      // Build 7 sculpted SVG cumulus clouds with parallax speeds
+      // Build 7 soft, wispy multi-lobe atmospheric clouds with parallax speeds
       const cloudDefs = [
-        { y: 5,  scale: 1.05, speed: 34, opacity: 0.78, xFrac: 0.08 },
-        { y: 12, scale: 0.82, speed: 24, opacity: 0.65, xFrac: 0.34 },
-        { y: 8,  scale: 1.18, speed: 42, opacity: 0.72, xFrac: 0.64 },
-        { y: 19, scale: 0.74, speed: 20, opacity: 0.54, xFrac: 0.85 },
-        { y: 24, scale: 0.94, speed: 30, opacity: 0.48, xFrac: 0.18 },
-        { y: 16, scale: 0.68, speed: 48, opacity: 0.62, xFrac: 0.52 },
-        { y: 2,  scale: 0.90, speed: 27, opacity: 0.58, xFrac: 0.95 },
+        { y: 3,  scale: 1.25, speed: 30, opacity: 0.56, xFrac: 0.05 },
+        { y: 11, scale: 1.00, speed: 22, opacity: 0.46, xFrac: 0.28 },
+        { y: 6,  scale: 1.40, speed: 36, opacity: 0.52, xFrac: 0.60 },
+        { y: 18, scale: 0.92, speed: 18, opacity: 0.40, xFrac: 0.80 },
+        { y: 23, scale: 1.15, speed: 26, opacity: 0.36, xFrac: 0.16 },
+        { y: 14, scale: 0.88, speed: 40, opacity: 0.44, xFrac: 0.48 },
+        { y: 1,  scale: 1.10, speed: 24, opacity: 0.48, xFrac: 0.92 },
       ];
       const clouds = [];
       if (cloudLayer) {
         cloudLayer.innerHTML = "";
-        cloudDefs.forEach((def, idx) => {
+        cloudDefs.forEach((def) => {
           const el = document.createElement("div");
           el.className = "js-cloud";
-          const w = Math.round(240 * def.scale);
-          const h = Math.round(86 * def.scale);
+          const w = Math.round(320 * def.scale);
+          const h = Math.round(120 * def.scale);
           el.style.width = w + "px";
           el.style.height = h + "px";
           el.style.top = def.y + "%";
           el.style.opacity = String(def.opacity);
-          el.innerHTML = `<svg viewBox="0 0 240 86" width="${w}" height="${h}" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="cg${idx}" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
-                <stop offset="100%" stop-color="#dbeafe" stop-opacity="0.45"/>
-              </linearGradient>
-            </defs>
-            <path d="M36 74h164c20 0 34-12 34-26 0-13-10-23-24-25-3-13-15-22-30-22-8 0-16 3-22 8-8-12-22-19-39-19-24 0-43 16-47 36-3-1-6-2-10-2-18 0-32 12-32 25s12 25 26 25z" fill="url(#cg${idx})"/>
-          </svg>`;
+          // Multi-lobe overlapping soft puffs for organic wispy cloud look
+          const lobes = [
+            { left: "0%",  top: "38%", lw: "54%", lh: "52%", blur: 20, op: 0.72 },
+            { left: "18%", top: "14%", lw: "48%", lh: "66%", blur: 18, op: 0.92 },
+            { left: "36%", top: "4%",  lw: "46%", lh: "74%", blur: 20, op: 0.86 },
+            { left: "48%", top: "24%", lw: "52%", lh: "58%", blur: 22, op: 0.75 },
+            { left: "26%", top: "44%", lw: "62%", lh: "46%", blur: 24, op: 0.58 },
+          ];
+          el.innerHTML = lobes.map(l =>
+            `<div class="cloud-wisp" style="left:${l.left};top:${l.top};width:${l.lw};height:${l.lh};filter:blur(${l.blur}px);opacity:${l.op};"></div>`
+          ).join("");
           cloudLayer.appendChild(el);
           clouds.push({ el, w, x: def.xFrac * (window.innerWidth || 1440), baseSpeed: def.speed });
         });
