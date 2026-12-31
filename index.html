@@ -459,7 +459,7 @@
   <!-- LANDING PAGE (Internet Thailand Public Company Limited — INET-IDC4 Khon Kaen) -->
   <script>
     try {
-      if (location.hash === "#dashboard" || sessionStorage.getItem("idc4_view") === "dashboard") {
+      if (location.hash === "#dashboard" || location.hash === "#summary" || sessionStorage.getItem("idc4_view") === "dashboard" || sessionStorage.getItem("idc4_view") === "summary") {
         document.documentElement.classList.add("start-on-dashboard");
       }
     } catch (e) {}
@@ -563,7 +563,7 @@
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">Construction Project Dashboard</h1>
             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-200 border border-blue-400/30">
-              INET-IDC4 Khon Kaen • v8 GitHub + Sheets
+              INET-IDC4 Khon Kaen • v9 Charts Summary
             </span>
           </div>
           <p class="text-xs text-slate-400 truncate">Master Timeline: ก.ย. 2026 – เม.ย. 2028 (20 เดือน / W1–W87) • สัญญาก่อสร้างเสร็จ 30 พ.ย. 2570</p>
@@ -607,6 +607,160 @@
   </header>
 
   <main class="max-w-[1680px] mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- View Mode Tabs: Dashboard | สรุปกราฟผู้บริหาร -->
+    <div class="no-print flex flex-wrap items-center justify-between gap-3">
+      <div class="inline-flex items-center p-1 rounded-2xl glass-card border border-slate-700/60 gap-1">
+        <button id="tabBtnDashboard" type="button" class="view-tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-md shadow-blue-900/40">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>ภาพรวม Dashboard</span>
+        </button>
+        <button id="tabBtnSummary" type="button" class="view-tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer text-slate-300 hover:text-white hover:bg-slate-800/60">
+          <i data-lucide="pie-chart" class="w-4 h-4 text-emerald-400"></i>
+          <span>สรุปกราฟผู้บริหาร</span>
+        </button>
+      </div>
+      <div id="summaryHintPill" class="hidden text-xs text-slate-300 glass-card px-3 py-1.5 rounded-xl flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span>กราฟทั้งหมดคำนวณสดจากข้อมูล Google Sheets / ตารางงานปัจจุบัน</span>
+      </div>
+    </div>
+
+    <!-- EXECUTIVE VISUAL SUMMARY VIEW (กราฟสรุปอ่านง่ายสำหรับผู้บริหาร) -->
+    <section id="summaryChartsView" class="hidden space-y-5" aria-label="หน้าสรุปข้อมูลแบบกราฟ">
+      <!-- Top Executive KPIs -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="glass-card glass-kpi rounded-2xl p-4 sm:p-5">
+          <p class="text-xs font-medium text-slate-400">ความคืบหน้าจริงรวม</p>
+          <div class="flex items-baseline gap-2 mt-1.5 flex-wrap">
+            <span id="sumActualPct" class="text-3xl font-extrabold text-white tabular-nums">0.0%</span>
+            <span id="sumVarBadge" class="px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums"></span>
+          </div>
+          <p id="sumPlanText" class="text-xs text-slate-400 mt-1">แผนสะสม: 0.0%</p>
+        </div>
+        <div class="glass-card glass-kpi rounded-2xl p-4 sm:p-5">
+          <p class="text-xs font-medium text-slate-400">งานแล้วเสร็จ / ทั้งหมด</p>
+          <div class="flex items-baseline gap-1.5 mt-1.5">
+            <span id="sumDoneCount" class="text-3xl font-extrabold text-emerald-400 tabular-nums">0</span>
+            <span id="sumTotalCount" class="text-base font-semibold text-slate-400 tabular-nums">/ 0 งาน</span>
+          </div>
+          <p id="sumDonePctText" class="text-xs text-slate-400 mt-1">0% ของจำนวนงาน</p>
+        </div>
+        <div class="glass-card glass-kpi rounded-2xl p-4 sm:p-5">
+          <p class="text-xs font-medium text-slate-400">งานล่าช้า / ต้องเร่งรัด</p>
+          <div class="flex items-baseline gap-1.5 mt-1.5">
+            <span id="sumLateCount" class="text-3xl font-extrabold text-rose-400 tabular-nums">0</span>
+            <span class="text-base font-semibold text-slate-400">งาน</span>
+          </div>
+          <p id="sumIssueCountText" class="text-xs text-slate-400 mt-1">วิกฤต 0 • เฝ้าระวัง 0</p>
+        </div>
+        <div class="glass-card glass-kpi rounded-2xl p-4 sm:p-5">
+          <p class="text-xs font-medium text-slate-400">ระยะเวลาที่เหลือก่อนส่งมอบ</p>
+          <div class="flex items-baseline gap-1.5 mt-1.5">
+            <span id="sumDaysLeft" class="text-3xl font-extrabold text-cyan-400 tabular-nums">0</span>
+            <span class="text-base font-semibold text-slate-400">วัน</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">กำหนดสัญญา: 30 พ.ย. 2570 (W66)</p>
+        </div>
+      </div>
+
+      <!-- Row 1: Large Executive S-Curve -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+              <i data-lucide="trending-up" class="w-5 h-5 text-cyan-400"></i>
+              กราฟ S-Curve ภาพรวมโครงการ (แผนสะสม vs ผลงานจริง)
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">เปรียบเทียบแนวโน้มความคืบหน้าตั้งแต่ ก.ย. 2026 ถึง เม.ย. 2028 (W1–W87)</p>
+          </div>
+          <button id="btnPrintSummary" type="button" class="no-print glass-header-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-100 transition cursor-pointer">
+            <i data-lucide="printer" class="w-3.5 h-3.5 text-sky-400"></i>
+            <span>พิมพ์สรุปกราฟ / PDF</span>
+          </button>
+        </div>
+        <div class="relative h-[280px] sm:h-[320px] w-full">
+          <canvas id="sumSCurveChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Row 2: Status Doughnut + Category Horizontal Bar -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-5 glass-card rounded-2xl p-4 sm:p-5 flex flex-col">
+          <h3 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2 mb-1">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-emerald-400"></i>
+            สัดส่วนสถานะงานทั้งหมด
+          </h3>
+          <p class="text-xs text-slate-400 mb-3">แยกตามสถานะจริง ณ สัปดาห์รายงานปัจจุบัน</p>
+          <div class="relative h-[260px] w-full flex-1">
+            <canvas id="sumStatusChart"></canvas>
+          </div>
+          <div id="sumStatusLegend" class="grid grid-cols-2 gap-2 mt-3 text-xs"></div>
+        </div>
+
+        <div class="lg:col-span-7 glass-card rounded-2xl p-4 sm:p-5 flex flex-col">
+          <h3 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2 mb-1">
+            <i data-lucide="layers" class="w-4 h-4 text-blue-400"></i>
+            ความคืบหน้าแยกตามหมวดงานหลัก (จริง vs แผน)
+          </h3>
+          <p class="text-xs text-slate-400 mb-3">เปรียบเทียบ % จริงกับ % แผนสะสมของ 3 หมวดหลัก</p>
+          <div class="relative h-[280px] w-full flex-1">
+            <canvas id="sumCategoryChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 3: Phase Bar + Contractor Leaderboard -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-6 glass-card rounded-2xl p-4 sm:p-5 flex flex-col">
+          <h3 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2 mb-1">
+            <i data-lucide="git-branch" class="w-4 h-4 text-violet-400"></i>
+            ความคืบหน้าแยกตามเฟสงาน (Phase)
+          </h3>
+          <p class="text-xs text-slate-400 mb-3">Procurement → Shop Drawing → Lead Time → Installation → T&amp;C</p>
+          <div class="relative h-[290px] w-full flex-1">
+            <canvas id="sumPhaseChart"></canvas>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 glass-card rounded-2xl p-4 sm:p-5 flex flex-col">
+          <h3 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2 mb-1">
+            <i data-lucide="users" class="w-4 h-4 text-amber-400"></i>
+            ผลงานผู้รับเหมา / ทีมรับผิดชอบ (% เฉลี่ย)
+          </h3>
+          <p class="text-xs text-slate-400 mb-3">เรียงจากความคืบหน้าสูงสุดไปยังต่ำสุด</p>
+          <div class="relative h-[290px] w-full flex-1">
+            <canvas id="sumOwnerChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 4: Risk Severity Chart + Top Priority Tasks -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-4 glass-card rounded-2xl p-4 sm:p-5 flex flex-col">
+          <h3 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2 mb-1">
+            <i data-lucide="shield-alert" class="w-4 h-4 text-rose-400"></i>
+            ระดับปัญหาและอุปสรรคหน้างาน
+          </h3>
+          <p class="text-xs text-slate-400 mb-3">จำนวนงานแยกตามระดับความรุนแรง</p>
+          <div class="relative h-[230px] w-full flex-1">
+            <canvas id="sumRiskChart"></canvas>
+          </div>
+        </div>
+
+        <div class="lg:col-span-8 glass-card rounded-2xl p-4 sm:p-5">
+          <h3 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2 mb-1">
+            <i data-lucide="flame" class="w-4 h-4 text-orange-400"></i>
+            Top 5 งานเร่งด่วน / ช้ากว่าแผนที่ต้องติดตาม
+          </h3>
+          <p class="text-xs text-slate-400 mb-3">เรียงตามช่องว่างระหว่างแผนและผลงานจริง (คลิกที่รายการเพื่อดูรายละเอียดหรืออัปเดตสถานะ)</p>
+          <div id="sumPriorityList" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN DASHBOARD VIEW WRAPPER -->
+    <div id="dashboardMainView" class="space-y-5">
 
     <!-- 1. KPI Summary Cards -->
     <section aria-label="สรุปภาพรวมโครงการ" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -916,6 +1070,7 @@
       </div>
     </section>
 
+    </div><!-- /#dashboardMainView -->
   </main>
 
   <!-- MODAL 1: Add / Edit Task -->
@@ -1328,6 +1483,8 @@
     let searchQuery = "";
     let collapsedGroups = {};
     let sCurveChart = null;
+    let currentMainView = "dashboard"; // dashboard | summary
+    let sumCharts = { sCurve: null, status: null, category: null, phase: null, owner: null, risk: null };
     let activeEvidenceTaskId = null;
     let tempEvidencePhotos = [];
     let pendingConfirmCallback = null;
@@ -1693,6 +1850,7 @@
       renderToolbarButtons();
       renderSCurve(planCurve, actualCurve);
       renderGanttTable();
+      if (currentMainView === "summary") renderSummaryCharts(planCurve, actualCurve);
       if (window.lucide) lucide.createIcons();
     }
 
@@ -2579,6 +2737,339 @@
     // =========================================================================
     // 7. INIT
     // =========================================================================
+    function destroySumChart(key) {
+      if (sumCharts[key]) {
+        try { sumCharts[key].destroy(); } catch (e) {}
+        sumCharts[key] = null;
+      }
+    }
+
+    function getTaskPlanPctAtWeek(t, w) {
+      const dur = Math.max(1, (t.endWeek || 1) - (t.startWeek || 1) + 1);
+      if (w < t.startWeek) return 0;
+      if (w >= t.endWeek) return 100;
+      return Math.min(100, Math.max(0, ((w - t.startWeek + 1) / dur) * 100));
+    }
+
+    function switchMainView(view) {
+      currentMainView = view === "summary" ? "summary" : "dashboard";
+      const dashEl = document.getElementById("dashboardMainView");
+      const sumEl = document.getElementById("summaryChartsView");
+      const hintEl = document.getElementById("summaryHintPill");
+      const btnDash = document.getElementById("tabBtnDashboard");
+      const btnSum = document.getElementById("tabBtnSummary");
+      if (!dashEl || !sumEl) return;
+
+      const isSum = currentMainView === "summary";
+      dashEl.classList.toggle("hidden", isSum);
+      sumEl.classList.toggle("hidden", !isSum);
+      if (hintEl) hintEl.classList.toggle("hidden", !isSum);
+
+      const activeCls = "view-tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-md shadow-blue-900/40";
+      const inactiveCls = "view-tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer text-slate-300 hover:text-white hover:bg-slate-800/60";
+      if (btnDash) btnDash.className = isSum ? inactiveCls : activeCls;
+      if (btnSum) btnSum.className = isSum ? activeCls : inactiveCls;
+
+      try { sessionStorage.setItem("idc4_view", isSum ? "summary" : "dashboard"); } catch (e) {}
+      try {
+        history.replaceState(null, "", location.pathname + location.search + (isSum ? "#summary" : "#dashboard"));
+      } catch (e) {}
+
+      if (isSum) {
+        const planCurve = getPlannedCurve();
+        const actualCurve = getActualCurve(planCurve);
+        renderSummaryCharts(planCurve, actualCurve);
+      } else {
+        setTimeout(() => { if (sCurveChart) sCurveChart.resize(); }, 80);
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderSummaryCharts(planCurve, actualCurve) {
+      if (typeof Chart === "undefined") return;
+      const overall = getWeightedProgress(tasks);
+      const planNow = planCurve[currentWeek - 1] || 0;
+      const variance = overall - planNow;
+
+      // Classify task statuses
+      let done = 0, late = 0, inProg = 0, notStarted = 0;
+      let sevCrit = 0, sevWarn = 0, sevNone = 0;
+      const gapList = [];
+
+      tasks.forEach(t => {
+        const prog = Number(t.progress) || 0;
+        const planT = getTaskPlanPctAtWeek(t, currentWeek);
+        const gap = prog - planT;
+        if (t.severity === "critical") sevCrit++;
+        else if (t.severity === "warning") sevWarn++;
+        else sevNone++;
+
+        if (prog >= 100) done++;
+        else if (planT > 0 && gap < -5) { late++; gapList.push({ t, prog, planT, gap }); }
+        else if (prog > 0) inProg++;
+        else notStarted++;
+      });
+
+      // Top KPIs
+      const elActual = document.getElementById("sumActualPct");
+      if (elActual) elActual.textContent = `${overall.toFixed(1)}%`;
+      const elPlan = document.getElementById("sumPlanText");
+      if (elPlan) elPlan.textContent = `แผนสะสม W${currentWeek}: ${planNow.toFixed(1)}%`;
+      const elVar = document.getElementById("sumVarBadge");
+      if (elVar) {
+        if (variance >= 0) {
+          elVar.className = "px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
+          elVar.textContent = `+${variance.toFixed(1)}%`;
+        } else {
+          elVar.className = "px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums bg-rose-500/20 text-rose-300 border border-rose-400/30";
+          elVar.textContent = `${variance.toFixed(1)}%`;
+        }
+      }
+      const elDone = document.getElementById("sumDoneCount");
+      if (elDone) elDone.textContent = String(done);
+      const elTotal = document.getElementById("sumTotalCount");
+      if (elTotal) elTotal.textContent = `/ ${tasks.length} งาน`;
+      const elDonePct = document.getElementById("sumDonePctText");
+      if (elDonePct) elDonePct.textContent = `${tasks.length ? ((done / tasks.length) * 100).toFixed(1) : "0.0"}% ของจำนวนงาน`;
+      const elLate = document.getElementById("sumLateCount");
+      if (elLate) elLate.textContent = String(late);
+      const elIssue = document.getElementById("sumIssueCountText");
+      if (elIssue) elIssue.textContent = `วิกฤต ${sevCrit} • เฝ้าระวัง ${sevWarn}`;
+      const elDays = document.getElementById("sumDaysLeft");
+      if (elDays) {
+        const msLeft = new Date("2027-11-30T00:00:00").getTime() - weekToDate(currentWeek).getTime();
+        elDays.textContent = String(Math.max(0, Math.round(msLeft / 86400000)));
+      }
+
+      const commonFont = { family: "'Noto Sans Thai', 'Inter', sans-serif", size: 12 };
+      const gridColor = "rgba(148, 163, 184, 0.14)";
+      const tickColor = "#cbd5e1";
+
+      // Chart 1: Executive S-Curve
+      const sCanvas = document.getElementById("sumSCurveChart");
+      if (sCanvas) {
+        destroySumChart("sCurve");
+        const labels = Array.from({ length: TOTAL_WEEKS }, (_, i) => {
+          const w = i + 1;
+          const d = weekToDate(w);
+          return `W${w} ${EN_MONTHS_SHORT[d.getMonth()]} ${String(d.getFullYear()).slice(-2)}`;
+        });
+        sumCharts.sCurve = new Chart(sCanvas.getContext("2d"), {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              { label: "แผนงานสะสม (Plan %)", data: planCurve, borderColor: "#94a3b8", backgroundColor: "rgba(148,163,184,0.08)", borderWidth: 2, borderDash: [6, 5], tension: 0.3, pointRadius: 0, fill: true },
+              { label: "ผลงานจริงสะสม (Actual %)", data: actualCurve, borderColor: "#38bdf8", backgroundColor: "rgba(56,189,248,0.18)", borderWidth: 3, tension: 0.3, pointRadius: 0, pointHoverRadius: 5, fill: true }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: { legend: { labels: { color: tickColor, font: commonFont } } },
+            scales: {
+              x: { ticks: { color: tickColor, maxTicksLimit: 12, font: { size: 11 } }, grid: { color: gridColor } },
+              y: { min: 0, max: 100, ticks: { color: tickColor, callback: v => v + "%" }, grid: { color: gridColor } }
+            }
+          }
+        });
+      }
+
+      // Chart 2: Status Doughnut
+      const stCanvas = document.getElementById("sumStatusChart");
+      if (stCanvas) {
+        destroySumChart("status");
+        sumCharts.status = new Chart(stCanvas.getContext("2d"), {
+          type: "doughnut",
+          data: {
+            labels: ["เสร็จแล้ว (100%)", "กำลังดำเนินการ", "ล่าช้ากว่าแผน", "ยังไม่เริ่ม"],
+            datasets: [{
+              data: [done, inProg, late, notStarted],
+              backgroundColor: ["#10b981", "#38bdf8", "#f43f5e", "#475569"],
+              borderColor: "#0f172a",
+              borderWidth: 3,
+              hoverOffset: 8
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false, cutout: "62%",
+            plugins: { legend: { display: false } }
+          }
+        });
+        const leg = document.getElementById("sumStatusLegend");
+        if (leg) {
+          const items = [
+            { label: "เสร็จแล้ว", val: done, col: "bg-emerald-500" },
+            { label: "กำลังทำ", val: inProg, col: "bg-sky-400" },
+            { label: "ล่าช้ากว่าแผน", val: late, col: "bg-rose-500" },
+            { label: "ยังไม่เริ่ม", val: notStarted, col: "bg-slate-600" }
+          ];
+          leg.innerHTML = items.map(it => `
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-800/60 border border-slate-700/50">
+              <span class="flex items-center gap-2 text-slate-200"><span class="w-2.5 h-2.5 rounded-full ${it.col}"></span>${it.label}</span>
+              <span class="font-bold text-white tabular-nums">${it.val}</span>
+            </div>
+          `).join("");
+        }
+      }
+
+      // Chart 3: Category Actual vs Plan
+      const catCanvas = document.getElementById("sumCategoryChart");
+      if (catCanvas) {
+        destroySumChart("category");
+        const catActuals = CATEGORY_ORDER.map(cat => {
+          const list = tasks.filter(t => t.category === cat);
+          return Number(getWeightedProgress(list).toFixed(1));
+        });
+        const catPlans = CATEGORY_ORDER.map(cat => {
+          const list = tasks.filter(t => t.category === cat);
+          if (!list.length) return 0;
+          return Number((list.reduce((s, t) => s + getTaskPlanPctAtWeek(t, currentWeek), 0) / list.length).toFixed(1));
+        });
+        sumCharts.category = new Chart(catCanvas.getContext("2d"), {
+          type: "bar",
+          data: {
+            labels: CATEGORY_ORDER,
+            datasets: [
+              { label: "แผนสะสม (%)", data: catPlans, backgroundColor: "rgba(148,163,184,0.45)", borderRadius: 8 },
+              { label: "ผลงานจริง (%)", data: catActuals, backgroundColor: ["#38bdf8", "#f59e0b", "#10b981"], borderRadius: 8 }
+            ]
+          },
+          options: {
+            indexAxis: "y",
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: tickColor, font: commonFont } } },
+            scales: {
+              x: { min: 0, max: 100, ticks: { color: tickColor, callback: v => v + "%" }, grid: { color: gridColor } },
+              y: { ticks: { color: "#e2e8f0", font: { size: 13, weight: "600" } }, grid: { display: false } }
+            }
+          }
+        });
+      }
+
+      // Chart 4: Phase Breakdown
+      const phCanvas = document.getElementById("sumPhaseChart");
+      if (phCanvas) {
+        destroySumChart("phase");
+        const phases = ["Procurement", "Shop Drawing", "Lead Time", "Installation", "T&C / IST"];
+        const phActuals = phases.map(p => {
+          const list = tasks.filter(t => (t.phase || "Installation") === p);
+          return list.length ? Number((list.reduce((s, t) => s + (Number(t.progress) || 0), 0) / list.length).toFixed(1)) : 0;
+        });
+        const phPlans = phases.map(p => {
+          const list = tasks.filter(t => (t.phase || "Installation") === p);
+          return list.length ? Number((list.reduce((s, t) => s + getTaskPlanPctAtWeek(t, currentWeek), 0) / list.length).toFixed(1)) : 0;
+        });
+        sumCharts.phase = new Chart(phCanvas.getContext("2d"), {
+          type: "bar",
+          data: {
+            labels: phases,
+            datasets: [
+              { label: "แผนสะสม (%)", data: phPlans, backgroundColor: "rgba(148,163,184,0.42)", borderRadius: 6 },
+              { label: "ผลงานจริง (%)", data: phActuals, backgroundColor: "#8b5cf6", borderRadius: 6 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: tickColor, font: commonFont } } },
+            scales: {
+              x: { ticks: { color: tickColor, font: { size: 11 } }, grid: { display: false } },
+              y: { min: 0, max: 100, ticks: { color: tickColor, callback: v => v + "%" }, grid: { color: gridColor } }
+            }
+          }
+        });
+      }
+
+      // Chart 5: Contractor / Owner Leaderboard
+      const owCanvas = document.getElementById("sumOwnerChart");
+      if (owCanvas) {
+        destroySumChart("owner");
+        const map = {};
+        tasks.forEach(t => {
+          const k = (t.owner || "รอระบุ").trim() || "รอระบุ";
+          if (!map[k]) map[k] = [];
+          map[k].push(Number(t.progress) || 0);
+        });
+        const rows = Object.entries(map).map(([owner, arr]) => ({
+          owner: `${owner} (${arr.length})`,
+          avg: Number((arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1))
+        })).sort((a, b) => b.avg - a.avg);
+        sumCharts.owner = new Chart(owCanvas.getContext("2d"), {
+          type: "bar",
+          data: {
+            labels: rows.map(r => r.owner),
+            datasets: [{
+              label: "% ความคืบหน้าเฉลี่ย",
+              data: rows.map(r => r.avg),
+              backgroundColor: rows.map(r => r.avg >= 70 ? "#10b981" : (r.avg >= 25 ? "#38bdf8" : "#f59e0b")),
+              borderRadius: 6
+            }]
+          },
+          options: {
+            indexAxis: "y",
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { min: 0, max: 100, ticks: { color: tickColor, callback: v => v + "%" }, grid: { color: gridColor } },
+              y: { ticks: { color: "#e2e8f0", font: { size: 11 } }, grid: { display: false } }
+            }
+          }
+        });
+      }
+
+      // Chart 6: Risk / Severity Bar
+      const rkCanvas = document.getElementById("sumRiskChart");
+      if (rkCanvas) {
+        destroySumChart("risk");
+        sumCharts.risk = new Chart(rkCanvas.getContext("2d"), {
+          type: "bar",
+          data: {
+            labels: ["ปกติ", "เฝ้าระวัง", "วิกฤต"],
+            datasets: [{
+              label: "จำนวนงาน",
+              data: [sevNone, sevWarn, sevCrit],
+              backgroundColor: ["#10b981", "#f59e0b", "#f43f5e"],
+              borderRadius: 10
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: "#e2e8f0", font: { size: 13, weight: "600" } }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { color: tickColor, precision: 0 }, grid: { color: gridColor } }
+            }
+          }
+        });
+      }
+
+      // Top 5 Priority Tasks
+      const prioEl = document.getElementById("sumPriorityList");
+      if (prioEl) {
+        const top = gapList.sort((a, b) => a.gap - b.gap).slice(0, 5);
+        if (top.length === 0) {
+          prioEl.innerHTML = `<div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-400/25 text-emerald-300 text-sm">เยี่ยมมาก! ยังไม่มีงานที่ล่าช้ากว่าแผนเกิน 5% ณ สัปดาห์ W${currentWeek}</div>`;
+        } else {
+          prioEl.innerHTML = top.map(({ t, prog, planT, gap }) => `
+            <button type="button" onclick="openTaskModal('${escapeHtml(t.id)}')" class="w-full text-left p-3 rounded-xl bg-slate-800/65 hover:bg-slate-800 border border-slate-700/60 hover:border-rose-400/40 transition flex flex-wrap items-center justify-between gap-2 cursor-pointer">
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-slate-100 truncate">${escapeHtml(t.name)}</div>
+                <div class="text-xs text-slate-400 mt-0.5">${escapeHtml(t.category)} • ${escapeHtml(t.phase || "Installation")} • ${escapeHtml(t.owner || "รอระบุ")}</div>
+              </div>
+              <div class="flex items-center gap-3 shrink-0">
+                <div class="text-right tabular-nums">
+                  <div class="text-xs text-slate-400">แผน ${planT.toFixed(0)}% / จริง ${prog.toFixed(0)}%</div>
+                  <div class="text-xs font-bold text-rose-400">${gap.toFixed(1)}%</div>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+              </div>
+            </button>
+          `).join("");
+        }
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
     function initLandingControls() {
       const overlay = document.getElementById("landingOverlay");
       const cloudLayer = document.getElementById("cloudLayer");
@@ -2590,7 +3081,12 @@
 
       let landingVisible = true;
       try {
-        if (location.hash === "#dashboard" || sessionStorage.getItem("idc4_view") === "dashboard") {
+        const sv = sessionStorage.getItem("idc4_view");
+        if (location.hash === "#summary" || sv === "summary") {
+          landingVisible = false;
+          overlay.classList.add("landing-hidden");
+          setTimeout(() => switchMainView("summary"), 60);
+        } else if (location.hash === "#dashboard" || sv === "dashboard") {
           landingVisible = false;
           overlay.classList.add("landing-hidden");
         }
@@ -2774,6 +3270,9 @@
 
       document.getElementById("btnEnterDashboard")?.addEventListener("click", enterApp);
       document.getElementById("btnShowLanding")?.addEventListener("click", showLanding);
+      document.getElementById("tabBtnDashboard")?.addEventListener("click", () => switchMainView("dashboard"));
+      document.getElementById("tabBtnSummary")?.addEventListener("click", () => switchMainView("summary"));
+      document.getElementById("btnPrintSummary")?.addEventListener("click", () => window.print());
 
       const speedMap = { slow: 0.42, normal: 1.0, fast: 2.8 };
       document.querySelectorAll(".wind-btn").forEach(btn => {
