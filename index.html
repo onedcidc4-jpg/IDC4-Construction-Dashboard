@@ -568,7 +568,7 @@
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">Construction Project Dashboard</h1>
             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-200 border border-blue-400/30">
-              INET-IDC4 Khon Kaen • v10 Master Timeline
+              INET-IDC4 Khon Kaen • v11 Drive Photos
             </span>
           </div>
           <p class="text-xs text-slate-400 truncate">Master Timeline: ก.ย. 2026 – เม.ย. 2028 (20 เดือน / W1–W87) • สัญญาก่อสร้างเสร็จ 30 พ.ย. 2570</p>
@@ -1564,6 +1564,18 @@
         updateApiBadge(false, "Sheets ซิงค์ไม่สำเร็จ (เก็บในเครื่อง)");
         return false;
       }
+    }
+
+    async function sheetsPostJson(payload) {
+      const url = getSheetsUrl();
+      if (!url) return null;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json().catch(() => null);
     }
 
     async function pullFromSheets(showNotify = true) {
@@ -2649,6 +2661,7 @@
       grid.innerHTML = tempEvidencePhotos.map((p, idx) => `
         <div class="relative group rounded-xl overflow-hidden border border-slate-700/70 bg-slate-800/80 aspect-[4/3]">
           <img src="${escapeHtml(p.url || p.dataUrl)}" alt="${escapeHtml(p.name || "site photo")}" class="w-full h-full object-cover cursor-pointer" data-zoom-photo="${idx}" />
+          ${p.driveFileId ? `<a href="${escapeHtml(p.viewUrl || p.url)}" target="_blank" rel="noopener" class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-emerald-600/90 hover:bg-emerald-500 text-white text-[10px] font-semibold inline-flex items-center gap-0.5 shadow" title="เปิดรูปต้นฉบับใน Google Drive">Drive</a>` : ""}
           <button type="button" data-remove-photo="${idx}" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-slate-900/75 hover:bg-rose-600 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer">
             <i data-lucide="x" class="w-3.5 h-3.5"></i>
           </button>
@@ -3487,11 +3500,67 @@
       document.getElementById("btnSaveEvidence").addEventListener("click", async () => {
         const t = tasks.find(i => i.id === activeEvidenceTaskId);
         if (!t) return;
+        const saveBtn = document.getElementById("btnSaveEvidence");
+        const origLabel = saveBtn ? saveBtn.textContent : "บันทึกหมายเหตุ & รูปภาพ";
         t.notes = document.getElementById("evidenceNotesInput").value.trim();
         t.severity = document.getElementById("evidenceSeveritySelect").value;
         t.updatedAt = new Date().toISOString().slice(0, 10);
 
-        if (getSheetsUrl()) { sheetsPost({ action: "upsertTask", task: t }); } else if (apiConnected) {
+        if (getSheetsUrl()) {
+          if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "กำลังบันทึก..."; }
+          try {
+            const oldPhotos = Array.isArray(t.photos) ? t.photos : [];
+            const uploaded = [];
+            let newCount = 0;
+            const totalNew = tempEvidencePhotos.filter(p => p.dataUrl && !p.driveFileId).length;
+            let driveFailed = false;
+
+            for (const p of tempEvidencePhotos) {
+              if (p.driveFileId || (p.url && !p.dataUrl)) {
+                uploaded.push(p);
+              } else if (p.dataUrl) {
+                newCount++;
+                if (saveBtn) saveBtn.textContent = `กำลังอัปโหลดรูปขึ้น Drive (${newCount}/${totalNew})...`;
+                try {
+                  const res = await sheetsPostJson({
+                    action: "uploadPhoto",
+                    taskId: t.id,
+                    name: p.name || "site-photo.jpg",
+                    dataUrl: p.dataUrl,
+                    uploadedAt: p.uploadedAt || t.updatedAt
+                  });
+                  if (res && res.ok && res.photo) {
+                    uploaded.push(res.photo);
+                  } else {
+                    driveFailed = true;
+                    uploaded.push(p);
+                  }
+                } catch (err) {
+                  driveFailed = true;
+                  uploaded.push(p);
+                }
+              }
+            }
+
+            // Trash removed Drive files in background
+            for (const oldP of oldPhotos) {
+              if (oldP.driveFileId && !uploaded.some(u => u.driveFileId === oldP.driveFileId)) {
+                sheetsPost({ action: "deletePhoto", driveFileId: oldP.driveFileId }).catch(() => {});
+              }
+            }
+
+            t.photos = uploaded;
+            if (saveBtn) saveBtn.textContent = "กำลังซิงค์ลง Google Sheet...";
+            await sheetsPost({ action: "upsertTask", task: t });
+            if (driveFailed) {
+              showToast("บันทึกข้อความแล้ว แต่บางรูปอัปโหลดเข้า Drive ไม่สำเร็จ (กรุณาตรวจสอบว่า Deploy Code.gs เวอร์ชันใหม่แล้ว)", "error");
+            } else if (totalNew > 0) {
+              showToast(`อัปโหลดรูป ${totalNew} รูปขึ้น Google Drive (โฟลเดอร์ IDC4_Site_Photos) เรียบร้อย`, "success");
+            }
+          } finally {
+            if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = origLabel; }
+          }
+        } else if (apiConnected) {
           const uploaded = [];
           for (const p of tempEvidencePhotos) {
             if (p.url && !p.dataUrl) uploaded.push(p);
