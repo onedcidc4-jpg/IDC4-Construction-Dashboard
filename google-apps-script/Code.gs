@@ -1,20 +1,19 @@
 /**
- * IDC4 Construction Project Dashboard — Google Sheets Backend (Apps Script Web App)
+ * IDC4 Construction Project Dashboard — Google Sheets + Google Drive Backend
  *
- * วิธีติดตั้ง:
- * 1. สร้าง Google Sheet ใหม่ (เช่น "IDC4_Construction_DB")
- * 2. ไปที่ Extensions -> Apps Script
- * 3. ลบโค้ดเดิมทั้งหมด แล้ววางโค้ดไฟล์นี้ลงไป -> กด Save
- * 4. กด Deploy -> New deployment -> เลือกชนิด "Web app"
- *    - Execute as: Me
- *    - Who has access: Anyone (หรือ Anyone with Google account)
- * 5. คัดลอก Web App URL (ลงท้ายด้วย /exec)
- * 6. นำ URL ไปวางในปุ่ม "JSON / Google Sheets" บนหน้า Dashboard
- *    (หรือใส่ในตัวแปร DEFAULT_SHEETS_API_URL ในไฟล์ index.html ก่อน push ขึ้น GitHub)
+ * วิธีอัปเดต (ถ้าเคย Deploy แล้วและอยากใช้ URL เดิม):
+ * 1. เปิด Google Sheet -> Extensions -> Apps Script
+ * 2. ลบโค้ดเดิมออกทั้งหมด แล้ววางโค้ดไฟล์นี้ลงไป -> กด Save
+ * 3. กด Deploy -> Manage deployments -> กดรูปดินสอ (Edit)
+ * 4. ช่อง Version เลือก "New version" -> กด Deploy
+ * 5. หากมีหน้าต่างขอสิทธิ์ Google Drive (Authorize access) ให้กดอนุญาตครั้งเดียว
  */
 
 const TASKS_SHEET = "Tasks";
 const SNAPSHOTS_SHEET = "Snapshots";
+const PHOTO_FOLDER_NAME = "IDC4_Site_Photos";
+// (ไม่บังคับ) หากต้องการบังคับใช้โฟลเดอร์ Google Drive เดิม ให้วาง Folder ID ตรงนี้
+const PHOTO_FOLDER_ID = "";
 
 const TASK_HEADERS = [
   "id", "category", "phase", "subType", "name", "owner",
@@ -40,6 +39,50 @@ function getOrCreateSheet_(name, headers) {
     sh.setFrozenRows(1);
   }
   return sh;
+}
+
+function getOrCreatePhotoFolder_(taskId) {
+  let root;
+  if (PHOTO_FOLDER_ID) {
+    root = DriveApp.getFolderById(PHOTO_FOLDER_ID);
+  } else {
+    const folders = DriveApp.getFoldersByName(PHOTO_FOLDER_NAME);
+    if (folders.hasNext()) {
+      root = folders.next();
+    } else {
+      root = DriveApp.createFolder(PHOTO_FOLDER_NAME);
+      try {
+        root.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      } catch (e) {}
+    }
+  }
+  const safeTask = String(taskId || "GENERAL").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const subFolders = root.getFoldersByName(safeTask);
+  if (subFolders.hasNext()) return subFolders.next();
+  const sub = root.createFolder(safeTask);
+  try {
+    sub.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (e) {}
+  return sub;
+}
+
+function sanitizePhotosForSheet_(photos) {
+  if (!Array.isArray(photos)) return [];
+  return photos
+    .filter(p => p && (p.url || p.driveFileId || p.dataUrl))
+    .map(p => {
+      // If photo is stored in Google Drive, strip heavy base64 dataUrl so cell stays tiny
+      if (p.url || p.driveFileId) {
+        return {
+          name: String(p.name || "site-photo.jpg"),
+          url: String(p.url || ""),
+          viewUrl: String(p.viewUrl || ""),
+          driveFileId: String(p.driveFileId || ""),
+          uploadedAt: String(p.uploadedAt || "")
+        };
+      }
+      return p;
+    });
 }
 
 function jsonOut_(obj) {
@@ -106,8 +149,8 @@ function readSnapshots_() {
 function taskToRow_(t) {
   let photosJson = "[]";
   try {
-    // Google Sheet cell limit is 50,000 chars: keep metadata/URLs if oversized
-    const raw = JSON.stringify(Array.isArray(t.photos) ? t.photos : []);
+    const cleaned = sanitizePhotosForSheet_(t.photos);
+    const raw = JSON.stringify(cleaned);
     photosJson = raw.length <= 45000 ? raw : "[]";
   } catch (e) {
     photosJson = "[]";
@@ -166,6 +209,7 @@ function doGet(e) {
       ok: true,
       tasks: readTasks_(),
       snapshots: readSnapshots_(),
+      driveEnabled: true,
       updatedAt: new Date().toISOString()
     });
   } catch (err) {
@@ -175,11 +219,49 @@ function doGet(e) {
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  lock.waitLock(15000);
   try {
     const bodyText = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
     const payload = JSON.parse(bodyText);
     const action = String(payload.action || "saveAll");
+
+    // Upload a single site progress photo to Google Drive and return shareable link
+    if (action === "uploadPhoto" && payload.dataUrl) {
+      const m = String(payload.dataUrl).match(/^data:([^;]+);base64,(.+)$/);
+      if (!m) return jsonOut_({ ok: false, error: "Invalid image dataUrl" });
+      const mimeType = m[1] || "image/jpeg";
+      const bytes = Utilities.base64Decode(m[2]);
+      const rawName = String(payload.name || "site-photo.jpg").replace(/[^a-zA-Z0-9._-]/g, "_");
+      const safeTask = String(payload.taskId || "TASK").replace(/[^a-zA-Z0-9_-]/g, "_");
+      const fname = safeTask + "_" + new Date().getTime() + "_" + rawName;
+
+      const blob = Utilities.newBlob(bytes, mimeType, fname);
+      const folder = getOrCreatePhotoFolder_(safeTask);
+      const file = folder.createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      const fileId = file.getId();
+
+      return jsonOut_({
+        ok: true,
+        action: action,
+        photo: {
+          name: String(payload.name || rawName),
+          driveFileId: fileId,
+          url: "https://drive.google.com/thumbnail?id=" + fileId + "&sz=w1600",
+          viewUrl: "https://drive.google.com/file/d/" + fileId + "/view",
+          uploadedAt: String(payload.uploadedAt || new Date().toISOString().slice(0, 10))
+        }
+      });
+    }
+
+    // Delete a Drive photo when removed from a task
+    if (action === "deletePhoto" && payload.driveFileId) {
+      try {
+        const f = DriveApp.getFileById(String(payload.driveFileId));
+        f.setTrashed(true);
+      } catch (err) {}
+      return jsonOut_({ ok: true, action: action });
+    }
 
     if (action === "saveAll") {
       if (Array.isArray(payload.tasks)) writeAllTasks_(payload.tasks);
