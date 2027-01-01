@@ -223,18 +223,12 @@
       height: 100%;
       object-fit: cover;
       object-position: center;
-      transform-origin: center center;
-      animation: heroKenBurns 26s ease-in-out infinite alternate;
+      filter: brightness(1.14) contrast(1.03) saturate(1.06);
       transition: filter 0.7s ease;
-      will-change: transform, filter;
-    }
-    @keyframes heroKenBurns {
-      0% { transform: scale(1.0) translate3d(0%, 0%, 0); }
-      50% { transform: scale(1.055) translate3d(-1.2%, -0.6%, 0); }
-      100% { transform: scale(1.03) translate3d(1.0%, 0.4%, 0); }
+      will-change: filter;
     }
     #landingOverlay.mode-night .landing-bg-img {
-      filter: brightness(0.40) contrast(1.14) saturate(0.88) hue-rotate(-12deg);
+      filter: brightness(0.46) contrast(1.14) saturate(0.88) hue-rotate(-12deg);
     }
     .landing-scrim {
       position: absolute;
@@ -242,8 +236,8 @@
       z-index: 2;
       pointer-events: none;
       background:
-        linear-gradient(90deg, rgba(6, 15, 28, 0.72) 0%, rgba(6, 15, 28, 0.30) 48%, rgba(6, 15, 28, 0.10) 100%),
-        linear-gradient(180deg, rgba(6, 15, 28, 0.34) 0%, transparent 25%, transparent 78%, rgba(6, 15, 28, 0.62) 100%);
+        linear-gradient(90deg, rgba(6, 15, 28, 0.48) 0%, rgba(6, 15, 28, 0.14) 46%, rgba(6, 15, 28, 0.02) 100%),
+        linear-gradient(180deg, rgba(6, 15, 28, 0.18) 0%, transparent 24%, transparent 80%, rgba(6, 15, 28, 0.38) 100%);
       transition: background 0.7s ease;
     }
     #landingOverlay.mode-night .landing-scrim {
