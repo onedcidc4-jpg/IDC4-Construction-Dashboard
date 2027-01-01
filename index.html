@@ -568,7 +568,7 @@
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">Construction Project Dashboard</h1>
             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-200 border border-blue-400/30">
-              INET-IDC4 Khon Kaen • v11 Drive Photos
+              INET-IDC4 Khon Kaen • v11.1 Auto-Sync
             </span>
           </div>
           <p class="text-xs text-slate-400 truncate">Master Timeline: ก.ย. 2026 – เม.ย. 2028 (20 เดือน / W1–W87) • สัญญาก่อสร้างเสร็จ 30 พ.ย. 2570</p>
@@ -585,6 +585,19 @@
           <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-cyan-400"></i>
           <label for="currentWeekSelect" class="text-slate-300 hidden sm:inline">สัปดาห์รายงาน:</label>
           <select id="currentWeekSelect" class="bg-transparent text-white font-semibold focus:outline-none cursor-pointer tabular-nums"></select>
+        </div>
+
+        <div class="no-print glass-header-pill inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs text-slate-200" title="รีเฟรชข้อมูลอัตโนมัติจาก Google Sheets">
+          <button id="btnManualSync" type="button" class="inline-flex items-center justify-center hover:text-emerald-300 transition cursor-pointer" title="ซิงค์ข้อมูลล่าสุดทันที">
+            <i id="autoRefreshIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-400"></i>
+          </button>
+          <span class="hidden md:inline text-slate-300">ออโต้:</span>
+          <select id="autoRefreshSelect" class="bg-transparent text-white font-semibold focus:outline-none cursor-pointer">
+            <option value="0" class="bg-slate-900 text-slate-100">ปิด</option>
+            <option value="30" class="bg-slate-900 text-slate-100">30 วิ</option>
+            <option value="60" class="bg-slate-900 text-slate-100">1 นาที</option>
+            <option value="300" class="bg-slate-900 text-slate-100">5 นาที</option>
+          </select>
         </div>
 
         <button id="btnShowLanding" type="button" class="no-print glass-header-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-100 transition cursor-pointer" title="กลับไปยังหน้าแรก INET-IDC4">
@@ -3092,6 +3105,93 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    const AUTO_REFRESH_KEY = "idc4_auto_refresh_sec_v1";
+    let autoRefreshTimer = null;
+    let isAutoSyncing = false;
+
+    function isAnyModalOpen() {
+      const ids = ["taskModal", "evidenceModal", "dbModal", "snapshotModal", "confirmModal", "lightboxModal"];
+      return ids.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains("hidden");
+      });
+    }
+
+    function isUserEditingField() {
+      const a = document.activeElement;
+      if (!a) return false;
+      const tag = (a.tagName || "").toUpperCase();
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    }
+
+    async function runSilentSync(manual = false) {
+      if (isAutoSyncing) return;
+      const hasRemote = Boolean(getSheetsUrl() || API_BASE);
+      if (!hasRemote) {
+        if (manual) showToast("ยังไม่ได้เชื่อมต่อ Google Sheets / Local API", "info");
+        return;
+      }
+      if (!manual && (document.hidden || isAnyModalOpen() || isUserEditingField())) return;
+      isAutoSyncing = true;
+      const icon = document.getElementById("autoRefreshIcon");
+      if (icon) icon.classList.add("animate-spin");
+      try {
+        if (getSheetsUrl()) {
+          const ok = await pullFromSheets(manual);
+          if (ok && !manual) {
+            const now = new Date();
+            const hhmmss = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+            updateApiBadge(true, `Sheets ซิงค์ล่าสุด ${hhmmss}`);
+          }
+        } else if (API_BASE) {
+          await syncTasksFromApi();
+        }
+      } finally {
+        isAutoSyncing = false;
+        if (icon) icon.classList.remove("animate-spin");
+      }
+    }
+
+    function applyAutoRefreshInterval(sec) {
+      if (autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+      }
+      const n = parseInt(sec, 10) || 0;
+      try { localStorage.setItem(AUTO_REFRESH_KEY, String(n)); } catch (e) {}
+      if (n > 0) {
+        autoRefreshTimer = setInterval(() => runSilentSync(false), n * 1000);
+      }
+    }
+
+    function initAutoRefresh() {
+      const sel = document.getElementById("autoRefreshSelect");
+      const btn = document.getElementById("btnManualSync");
+      let savedSec = 60; // default: 1 minute
+      try {
+        const raw = localStorage.getItem(AUTO_REFRESH_KEY);
+        if (raw !== null) savedSec = parseInt(raw, 10) || 0;
+      } catch (e) {}
+      if (sel) {
+        sel.value = String([0, 30, 60, 300].includes(savedSec) ? savedSec : 60);
+        sel.addEventListener("change", () => {
+          const v = parseInt(sel.value, 10) || 0;
+          applyAutoRefreshInterval(v);
+          showToast(v > 0 ? `เปิดออโต้รีเฟรชทุก ${v >= 60 ? (v / 60) + " นาที" : v + " วินาที"}` : "ปิดออโต้รีเฟรชแล้ว", "info");
+        });
+      }
+      if (btn) {
+        btn.addEventListener("click", () => runSilentSync(true));
+      }
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          const cur = sel ? (parseInt(sel.value, 10) || 0) : savedSec;
+          if (cur > 0) runSilentSync(false);
+        }
+      });
+      applyAutoRefreshInterval(sel ? sel.value : savedSec);
+    }
+
     function initLandingControls() {
       const overlay = document.getElementById("landingOverlay");
       const cloudLayer = document.getElementById("cloudLayer");
@@ -3335,6 +3435,7 @@
 
     function init() {
       initLandingControls();
+      initAutoRefresh();
       const weekSelect = document.getElementById("currentWeekSelect");
       weekSelect.innerHTML = Array.from({ length: TOTAL_WEEKS }, (_, i) => {
         const w = i + 1;
